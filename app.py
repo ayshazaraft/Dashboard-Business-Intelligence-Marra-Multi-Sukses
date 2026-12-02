@@ -777,58 +777,64 @@ elif page == "Dashboard" and role == "admin":
             key="filter_products"
         )
 
-    # Terapkan filter tanggal dan produk ke data penjualan.
-    filtered = sales[
+    # Terapkan filter tanggal dan produk terlebih dahulu.
+    date_product_filtered = sales[
         (sales["_date"].dt.date >= selected_start_date)
         & (sales["_date"].dt.date <= selected_end_date)
     ].copy()
 
     if selected_products:
-        filtered = filtered[
-            filtered["_product"].isin(selected_products)
+        date_product_filtered = date_product_filtered[
+            date_product_filtered["_product"].isin(selected_products)
         ]
 
-    if filtered.empty:
+    if date_product_filtered.empty:
         st.warning(
             "Data tidak ditemukan untuk periode dan produk yang dipilih."
         )
-
         render_sidebar_logout()
         st.stop()
 
-
-    # =====================================================
-    # PERHITUNGAN KPI
-    # =====================================================
-    total_sales = filtered["_amount"].sum()
-
-    total_transactions = len(filtered)
-
-    total_products = filtered["_product"].nunique()
-
-    average_sales = (
-        total_sales / total_transactions
-        if total_transactions else 0
-    )
-
-
-    # Navigasi halaman dashboard ditempatkan di bagian paling atas.
-    overview_tab, sales_tab, rfm_tab, target_tab, stock_tab = st.tabs([
-        "Overview", "Sales Trend", "Product RFM", "Target vs Actual", "Stock Monitoring"
-    ])
-
-    # Filter tahun menggunakan dropdown agar lebih mudah dipilih.
+    # Filter tahun menjadi filter utama seluruh data penjualan dashboard.
     available_chart_years = sorted(
-        filtered["_year"].dropna().astype(int).unique().tolist()
+        date_product_filtered["_year"].dropna().astype(int).unique().tolist()
+    )
+    default_year_index = (
+        available_chart_years.index(2025) if 2025 in available_chart_years else 0
     )
     year_filter_col, _year_spacer = st.columns([1, 4])
     with year_filter_col:
         selected_chart_year = st.selectbox(
             "Tahun Grafik",
             options=available_chart_years,
-            index=0,
+            index=default_year_index,
             key="dashboard_year_select"
         )
+
+    # Dataset terfilter ini digunakan oleh KPI, grafik, detail, dan analisis RFM.
+    filtered = date_product_filtered[
+        date_product_filtered["_year"] == selected_chart_year
+    ].copy()
+
+    if filtered.empty:
+        st.warning("Tidak ada data untuk tahun yang dipilih.")
+        render_sidebar_logout()
+        st.stop()
+
+    # =====================================================
+    # PERHITUNGAN KPI BERDASARKAN TAHUN TERPILIH
+    # =====================================================
+    total_sales = filtered["_amount"].sum()
+    total_transactions = len(filtered)
+    total_products = filtered["_product"].nunique()
+    average_sales = (
+        total_sales / total_transactions if total_transactions else 0
+    )
+
+    # Navigasi halaman dashboard berada tepat di bawah filter tahun.
+    overview_tab, sales_tab, rfm_tab, target_tab, stock_tab = st.tabs([
+        "Overview", "Sales Trend", "Product RFM", "Target vs Actual", "Stock Monitoring"
+    ])
 
     with overview_tab:
         # =====================================================
@@ -1158,9 +1164,8 @@ elif page == "Dashboard" and role == "admin":
             rfm_invoice_col = rfm_invoice_default
             rfm_amount_col = rfm_amount_default or amount_col
 
-            # Gunakan seluruh data penjualan agar RFM tidak berubah
-            # hanya karena filter Dashboard berubah.
-            rfm_data = sales.copy()
+            # RFM mengikuti filter tanggal, produk, dan tahun Dashboard.
+            rfm_data = filtered.copy()
 
             # Siapkan invoice, produk, dan nilai penjualan.
             rfm_data["_rfm_invoice"] = (
@@ -1369,50 +1374,23 @@ elif page == "Dashboard" and role == "admin":
 
 
                 # =================================================
-                # GRAFIK RFM DAN SEGMENTASI PRODUK
+                # DISTRIBUSI SEGMENTASI PRODUK
                 # =================================================
-                rfm_score_col, rfm_segment_col = st.columns(2, gap="medium")
-
-                with rfm_score_col:
-                    st.markdown("#### Product RFM Score")
-                    score_view = (
-                        rfm.sort_values("Total Score", ascending=False)
-                        .head(15)
-                    )
-                    fig_rfm = px.bar(
-                        score_view,
-                        x="Product",
-                        y="Total Score",
-                        color="Product Segment",
-                        title="Top 15 Products Based on RFM Score",
-                        labels={
-                            "Product": "Product",
-                            "Total Score": "Total RFM Score",
-                            "Product Segment": "Product Segment"
-                        },
-                        hover_data=[
-                            "Recency", "Frequency", "Monetary", "RFM Score"
-                        ]
-                    )
-                    fig_rfm.update_layout(xaxis_tickangle=-35)
-                    st.plotly_chart(fig_rfm, use_container_width=True)
-
-                with rfm_segment_col:
-                    st.markdown("#### Product Segmentation")
-                    segment_summary = (
-                        rfm["Product Segment"].value_counts().reset_index()
-                    )
-                    segment_summary.columns = [
-                        "Product Segment", "Number of Products"
-                    ]
-                    fig_segment = px.pie(
-                        segment_summary,
-                        names="Product Segment",
-                        values="Number of Products",
-                        title="Product Distribution by RFM Segment",
-                        hole=0.4
-                    )
-                    st.plotly_chart(fig_segment, use_container_width=True)
+                st.markdown("#### Product Segmentation")
+                segment_summary = (
+                    rfm["Product Segment"].value_counts().reset_index()
+                )
+                segment_summary.columns = [
+                    "Product Segment", "Number of Products"
+                ]
+                fig_segment = px.pie(
+                    segment_summary,
+                    names="Product Segment",
+                    values="Number of Products",
+                    title="Product Distribution by RFM Segment",
+                    hole=0.4
+                )
+                st.plotly_chart(fig_segment, use_container_width=True)
 
                 with st.expander("Lihat detail tabel RFM"):
                     # TABEL HASIL RFM
