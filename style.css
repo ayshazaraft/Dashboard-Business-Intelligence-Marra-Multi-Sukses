@@ -275,13 +275,16 @@ div[data-testid="stExpander"] {
 }
 
 
-/* Target vs Actual KPI: clean typography style matching the supplied reference. */
+/* Target vs Actual KPI: keep the original Marra card with red accent,
+   while showing compact value and full amount underneath. */
 .target-kpi-card {
     background: #ffffff;
-    border: 0;
-    border-radius: 0;
-    padding: 2px 4px 8px 2px;
-    min-height: 112px;
+    border: 1px solid #eeeeee;
+    border-left: 5px solid var(--marra-red);
+    border-radius: 8px;
+    padding: 16px 18px 14px;
+    min-height: 132px;
+    box-sizing: border-box;
 }
 .target-kpi-label {
     color: #626262;
@@ -306,13 +309,19 @@ div[data-testid="stExpander"] {
 }
 
 
-/* Overview Target vs Actual cards use the same clean style as the detail tab. */
+/* Overview Target vs Actual cards keep the red accent and compact amount.
+   Do not truncate the shortened value with an ellipsis. */
 .overview-target-kpi {
-    min-height: 112px;
-    padding: 2px 4px 8px 2px;
+    min-height: 132px;
 }
 .overview-target-kpi .target-kpi-value {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+    font-size: clamp(24px, 2vw, 32px);
+}
+.target-kpi-value {
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
